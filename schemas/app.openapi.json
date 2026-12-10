@@ -9288,7 +9288,7 @@
       "get": {
         "operationId": "workspaceConfiguration/get",
         "summary": "Get workspace configuration",
-        "description": "Retrieves the workspace configuration for the authenticated user's workspace. Returns branding, layout, theme, languages, features, and networking settings.",
+        "description": "Retrieves the workspace configuration for the authenticated user's workspace. Returns branding, layout, theme, languages and features.",
         "responses": {
           "200": {
             "description": "Workspace configuration retrieved successfully",
@@ -12188,6 +12188,13 @@
                     "rolePlay"
                   ]
                 },
+                "languages": {
+                  "description": "Languages the author set on the item; absent or empty when none are set.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lang"
+                  }
+                },
                 "itemData": {
                   "type": "object",
                   "additionalProperties": {}
@@ -12222,6 +12229,7 @@
                   ]
                 },
                 "languages": {
+                  "description": "Languages the author set on the item; absent or empty when none are set.",
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Lang"
@@ -14490,6 +14498,7 @@
         "type": "object",
         "properties": {
           "rank": {
+            "description": "The caller's rank, or null when they have none on this board or the board hides ranks. On a board that ranks groups it is the rank of the caller's best-placed group.",
             "type": [
               "integer",
               "null"
@@ -14497,14 +14506,54 @@
             "exclusiveMinimum": 0
           },
           "score": {
+            "description": "The caller's score, or null when they have no rank on this board or the board hides ranks. On a board that ranks groups it is the score of the caller's best-placed group.",
             "type": [
               "number",
               "null"
             ]
           },
           "totalParticipants": {
+            "description": "How many entries the board ranks: users, or groups on a board that ranks groups.",
             "type": "integer",
             "minimum": 0
+          },
+          "entries": {
+            "description": "Only on a board that ranks groups: every ranked group the caller belongs to, best rank first, each with its own rank and score. Empty when the caller belongs to none of them, or when the board hides ranks.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "entityId": {
+                  "type": "string"
+                },
+                "entityType": {
+                  "type": "string"
+                },
+                "primaryEntityName": {
+                  "type": "string"
+                },
+                "secondaryEntityName": {
+                  "type": "string"
+                },
+                "entityImageUrl": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "score": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "rank",
+                "entityId",
+                "entityType",
+                "score"
+              ]
+            }
           }
         },
         "required": [
@@ -14558,6 +14607,7 @@
             "minimum": 0
           },
           "currentEntityRank": {
+            "description": "The caller's own entry, when the board shows ranks and the caller is ranked. On a board that ranks groups it is the caller's best-placed group.",
             "type": "object",
             "properties": {
               "rank": {
@@ -14590,6 +14640,44 @@
               "entityType",
               "score"
             ]
+          },
+          "currentEntityRanks": {
+            "description": "Only on a board that ranks groups and shows ranks: every ranked group the caller belongs to, best rank first. Empty when the caller belongs to none of them.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "entityId": {
+                  "type": "string"
+                },
+                "entityType": {
+                  "type": "string"
+                },
+                "primaryEntityName": {
+                  "type": "string"
+                },
+                "secondaryEntityName": {
+                  "type": "string"
+                },
+                "entityImageUrl": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "score": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "rank",
+                "entityId",
+                "entityType",
+                "score"
+              ]
+            }
           },
           "leaderboard": {
             "type": "object",
@@ -17835,6 +17923,38 @@
                   }
                 ]
               },
+              "avatarVideos": {
+                "description": "Avatar videos on slides. When disabled, no avatar video can be generated, by the console or through the API, and an existing one can only be removed; it keeps playing everywhere. Avatars and the images generated from them are not affected. Absent means enabled.",
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "surfaces": {
+                        "description": "Surfaces the enablement applies to. Absent means every surface that implements the feature. Ignored when `enabled` is false.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "lab",
+                            "evolve",
+                            "app"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "additionalProperties": {}
+                  }
+                ]
+              },
               "support": {
                 "description": "In-app 'Request support' form that opens a ticket in AWorld Support. OPT-IN: absent means DISABLED (unlike the older content flags above, which default to enabled), so deploying it does not light the feature up for every workspace. Read it through isSupportEnabled() in utils/features.ts. Implemented in evolve only.",
                 "anyOf": [
@@ -17900,24 +18020,6 @@
                 "required": [
                   "enabled"
                 ]
-              }
-            }
-          },
-          "networking": {
-            "description": "Network configuration for the workspace.",
-            "type": "object",
-            "default": {},
-            "properties": {
-              "allowedOrigins": {
-                "description": "Additional browser origins allowed to call this workspace's API, beyond the platform and vanity-domain origins. Bare https origins only — no path, query, port or credentials.",
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uri",
-                  "description": "An additional browser origin allowed to call this workspace's API. Bare https origin only.",
-                  "example": "https://learn.acme.com"
-                },
-                "maxItems": 10
               }
             }
           },
@@ -28204,6 +28306,13 @@
                     "rolePlay"
                   ]
                 },
+                "languages": {
+                  "description": "Languages the author set on the item; absent or empty when none are set.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lang"
+                  }
+                },
                 "itemData": {
                   "type": "object",
                   "additionalProperties": {}
@@ -28752,6 +28861,13 @@
                     "rolePlay"
                   ]
                 },
+                "languages": {
+                  "description": "Languages the author set on the item; absent or empty when none are set.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lang"
+                  }
+                },
                 "itemData": {
                   "type": "object",
                   "additionalProperties": {}
@@ -28844,6 +28960,13 @@
                           "rolePlay"
                         ]
                       },
+                      "languages": {
+                        "description": "Languages the author set on the item; absent or empty when none are set.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Lang"
+                        }
+                      },
                       "itemData": {
                         "type": "object",
                         "additionalProperties": {}
@@ -28878,6 +29001,7 @@
                         ]
                       },
                       "languages": {
+                        "description": "Languages the author set on the item; absent or empty when none are set.",
                         "type": "array",
                         "items": {
                           "$ref": "#/components/schemas/Lang"
@@ -32902,9 +33026,13 @@
             "exclusiveMinimum": 0
           },
           "endsAt": {
-            "description": "When the session ends if it is still going on.",
+            "description": "When the session's time runs out if its clock keeps going from this read. Read `clock` instead: the clock stands still while the character answers and while the learner is away.",
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "deprecated": true
+          },
+          "clock": {
+            "$ref": "#/components/schemas/RolePlaySessionClock"
           },
           "exhibits": {
             "description": "What the character has shown so far. A turn names the ones shown with it.",
@@ -32954,8 +33082,34 @@
           "brief",
           "maxTurns",
           "endsAt",
+          "clock",
           "exhibits",
           "outcomeThresholds"
+        ]
+      },
+      "RolePlaySessionClock": {
+        "type": "object",
+        "properties": {
+          "usedSeconds": {
+            "description": "The active time used so far, in seconds.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "leftSeconds": {
+            "description": "The active time left, in seconds, as of this read.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "runsForSeconds": {
+            "description": "How much longer, in seconds from this read, the time left keeps going down if the learner sends nothing. 0 while the character is answering, which never counts, and once the session has ended; otherwise up to the few minutes a pause between messages can count.",
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "usedSeconds",
+          "leftSeconds",
+          "runsForSeconds"
         ]
       },
       "SearchAppTagsResponse": {
@@ -33555,6 +33709,13 @@
                           "rolePlay"
                         ]
                       },
+                      "languages": {
+                        "description": "Languages the author set on the item; absent or empty when none are set.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Lang"
+                        }
+                      },
                       "itemData": {
                         "type": "object",
                         "additionalProperties": {}
@@ -33589,6 +33750,7 @@
                         ]
                       },
                       "languages": {
+                        "description": "Languages the author set on the item; absent or empty when none are set.",
                         "type": "array",
                         "items": {
                           "$ref": "#/components/schemas/Lang"
