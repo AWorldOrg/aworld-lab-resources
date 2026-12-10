@@ -8194,8 +8194,22 @@
       "get": {
         "operationId": "users/me/tags/list",
         "summary": "List current user tag assignments",
-        "description": "Lists the tags carried by the authenticated user. User tags drive cohort membership: rules assign learning paths, missions and leaderboard audiences by matching on them, so this is the caller's own segmentation as the engines see it.",
+        "description": "Lists the tags carried by the authenticated user. User tags drive cohort membership: rules assign learning paths, missions and leaderboard audiences by matching on them, so this is the caller's own segmentation as the engines see it. Ask for `translation` to get each tag's label in the user's language.",
         "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "translation"
+                ]
+              }
+            }
+          },
           {
             "name": "limit",
             "in": "query",
@@ -28247,6 +28261,45 @@
                   "description": "Creation date in ISO format (UTC Timezone)",
                   "type": "string",
                   "format": "date-time"
+                },
+                "translation": {
+                  "description": "The tag's label in the user's language, or in the tag's default language when it has none in the user's.",
+                  "type": "object",
+                  "properties": {
+                    "tagId": {
+                      "description": "Unique identifier for the tag",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lang": {
+                      "$ref": "#/components/schemas/Lang"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "createdAt": {
+                      "description": "Creation date in ISO format (UTC Timezone)",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "Creation date in ISO format (UTC Timezone)",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "tagId",
+                    "lang",
+                    "label",
+                    "createdAt",
+                    "updatedAt"
+                  ]
                 }
               },
               "required": [
