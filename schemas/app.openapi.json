@@ -26,10 +26,10 @@
           {
             "name": "x-idempotency-key",
             "in": "header",
-            "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: its validated body, path and query parameters, and declared headers. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
+            "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: the operation (HTTP method and route), its validated body, path and query parameters, and declared headers. Two different operations on the same resource, for example publish then archive, are never treated as duplicates of each other. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content to the same operation are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
             "required": false,
             "schema": {
-              "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: its validated body, path and query parameters, and declared headers. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
+              "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: the operation (HTTP method and route), its validated body, path and query parameters, and declared headers. Two different operations on the same resource, for example publish then archive, are never treated as duplicates of each other. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content to the same operation are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
               "type": "string",
               "minLength": 1
             }
@@ -4137,6 +4137,9 @@
           },
           "404": {
             "description": "Quiz not found"
+          },
+          "409": {
+            "description": "Conflict. `resource/already_exists`: the quiz already has an answer in this context, the same one or another; nothing is written, and the saved answer is read with `GET /quizzes/{quizId}?fields=progress&context={the same context, URL-encoded}`. `resource/conflict`: the context names an attempt that is not the current one, or concurrent writes kept the answer from being saved; nothing was saved."
           }
         },
         "tags": [
@@ -5765,6 +5768,11 @@
                     },
                     "description": {
                       "type": "string"
+                    },
+                    "image": {
+                      "description": "The cover image, when the role-play has one.",
+                      "type": "string",
+                      "format": "uri"
                     },
                     "characterName": {
                       "description": "The name of the character the learner talks to.",
@@ -7829,7 +7837,7 @@
       "delete": {
         "operationId": "users/deleteMe",
         "summary": "Delete current user",
-        "description": "Permanently delete the current authenticated user account.",
+        "description": "Deletes the current user from the workspace: they can no longer reach it, their seat is freed and their devices stop receiving push notifications. What they did in the workspace (activity, progress, rewards, answers) stays in its records under the same user ID, and their sign-in identity, shared by every workspace they belong to, is kept. It cannot be undone.",
         "parameters": [
           {
             "name": "x-external-user-id",
@@ -8084,6 +8092,161 @@
           },
           "404": {
             "description": "Principal not found"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/users/me/push-preferences": {
+      "get": {
+        "operationId": "users/listMyPushPreferences",
+        "summary": "List push preferences for the current user",
+        "description": "Returns one entry per supported topic for push notifications, with platform defaults applied. Topics the user has never changed appear as `subscribed: true, isDefault: true`. Independent from the email preferences.",
+        "parameters": [
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push preferences retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMyPushPreferencesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/users/me/push-subscriptions": {
+      "get": {
+        "operationId": "users/listMyPushSubscriptions",
+        "summary": "List the current user's registered push devices",
+        "description": "Returns one entry per device the user has registered for Web Push, without its delivery credentials, so the user can see and remove their devices.",
+        "parameters": [
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push subscriptions retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMyPushSubscriptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      },
+      "post": {
+        "operationId": "users/upsertMyPushSubscription",
+        "summary": "Register or refresh a Web Push subscription for the current user",
+        "description": "Idempotently stores the browser's push subscription for one device. Omit `deviceId` on first registration to have one minted and returned; send it back on subsequent calls so endpoint rotation overwrites the same device row. A user keeps at most 10 devices: registering another removes the one least recently refreshed.",
+        "parameters": [
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertPushSubscriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Push subscription registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertMyPushSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "tags": [
@@ -8438,6 +8601,215 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeleteMyNotificationPreferenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/users/me/push-preferences/{topic}": {
+      "patch": {
+        "operationId": "users/updateMyPushPreference",
+        "summary": "Update a push preference for the current user",
+        "description": "Sets the current user's push notification state for the given topic. Email preferences are not affected. Subscribing again after an opt-out keeps an explicit choice; to return to the platform default use DELETE.",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LEARNING_UPDATES",
+                "LEARNING_DIGEST",
+                "WORKSPACE_ANNOUNCEMENTS",
+                "MARKETING_GENERAL"
+              ]
+            }
+          },
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subscribed": {
+                    "description": "Desired push notification state for this topic. `false` opts the user out; `true` subscribes again after an opt-out.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "subscribed"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Push preference updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateMyPushPreferenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      },
+      "delete": {
+        "operationId": "users/deleteMyPushPreference",
+        "summary": "Reset a push preference for the current user",
+        "description": "Removes the current user's push choice for the given topic, restoring the platform default (subscribed). The change is kept in the preference history.",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LEARNING_UPDATES",
+                "LEARNING_DIGEST",
+                "WORKSPACE_ANNOUNCEMENTS",
+                "MARKETING_GENERAL"
+              ]
+            }
+          },
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push preference reset successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteMyPushPreferenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/users/me/push-subscriptions/{deviceId}": {
+      "delete": {
+        "operationId": "users/deleteMyPushSubscription",
+        "summary": "Unregister one of the current user's push devices",
+        "description": "Removes the push subscription for the given device. Idempotent: deleting an unknown device succeeds. The browser should also call `pushManager.unsubscribe()` locally.",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "description": "Stable identifier for the device/browser holding this push subscription.",
+            "required": true,
+            "schema": {
+              "description": "Stable identifier for the device/browser holding this push subscription.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          },
+          {
+            "name": "x-external-user-id",
+            "in": "header",
+            "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Customer-provided external user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the user identified by this external ID. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-user-id.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+            "required": false,
+            "schema": {
+              "description": "Internal user ID for M2M user delegation. Only applicable when authenticating with M2M client credentials (OAuth 2.0 client_credentials grant); ignored for regular user access tokens. When provided, the request acts on behalf of the specified user. Most endpoints require one of x-user-id or x-external-user-id when using client credentials. Mutually exclusive with x-external-user-id.",
+              "type": "string",
+              "example": "FUMzPf00hz_kcj2R2Hlzq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Push subscription removed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteMyPushSubscriptionResponse"
                 }
               }
             }
@@ -8826,10 +9198,10 @@
           {
             "name": "x-idempotency-key",
             "in": "header",
-            "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: its validated body, path and query parameters, and declared headers. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
+            "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: the operation (HTTP method and route), its validated body, path and query parameters, and declared headers. Two different operations on the same resource, for example publish then archive, are never treated as duplicates of each other. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content to the same operation are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
             "required": false,
             "schema": {
-              "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: its validated body, path and query parameters, and declared headers. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
+              "description": "Idempotency key for this request. Any string is accepted (for example a UUID or a nanoid).\n\nThe de-duplication key is always derived from the whole request: the operation (HTTP method and route), its validated body, path and query parameters, and declared headers. Two different operations on the same resource, for example publish then archive, are never treated as duplicates of each other. This header is one of those inputs — it is never the key on its own, and sending it does not change how the key is derived. It adds a value you control to the hash; omitting it leaves that value out.\n\nSend a value that is unique per real-world event, and repeat it unchanged when retrying that event. Two things follow from the key covering everything. A retry is recognised as a duplicate only if it repeats this header AND the rest of the request identically — reuse the key with any other field changed and it is a new request, which is processed and written separately. Conversely, with no header at all the request content is the only identity available, so two genuinely distinct events that happen to carry identical content to the same operation are indistinguishable and the second is treated as a retry of the first.\n\nDe-duplication covers the first hour after a request is accepted. An identical request sent after that window is processed as a new one.\n\nA de-duplicated request is answered with the original response: HTTP 200 carrying the record the first request created, with its original identifier and timestamps. Nothing further is written and no error is returned. Neither the status code nor the response headers mark the response as a replay, so reconciling the returned identifier and timestamps against what was submitted is how a caller detects one.",
               "type": "string",
               "minLength": 1
             }
@@ -9330,6 +9702,46 @@
   "components": {
     "parameters": {},
     "schemas": {
+      "AppPushSubscription": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "description": "Stable identifier for the device/browser holding this push subscription.",
+            "type": "string",
+            "example": "FUMzPf00hz_kcj2R2Hlzq"
+          },
+          "platform": {
+            "description": "Platform the subscription was created on. WEB = desktop/other browsers; IOS/ANDROID = installed PWA on the respective mobile OS.",
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID"
+            ]
+          },
+          "userAgent": {
+            "description": "Raw user-agent string, kept only to render a human label (e.g. \"Chrome on macOS\") in the device list.",
+            "type": "string",
+            "maxLength": 512
+          },
+          "createdAt": {
+            "description": "Creation date in ISO format (UTC Timezone)",
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "description": "Creation date in ISO format (UTC Timezone)",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "deviceId",
+          "platform",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "CommunityMetricsResponse": {
         "type": "object",
         "properties": {
@@ -9651,6 +10063,52 @@
           "topic",
           "subscribed",
           "isDefault"
+        ]
+      },
+      "DeleteMyPushPreferenceResponse": {
+        "description": "Per-topic view of a user's push notification preferences with platform defaults applied.",
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "LEARNING_UPDATES",
+              "LEARNING_DIGEST",
+              "WORKSPACE_ANNOUNCEMENTS",
+              "MARKETING_GENERAL"
+            ]
+          },
+          "subscribed": {
+            "description": "Effective push subscription state for this topic. `true` by default when the user has never opted out.",
+            "type": "boolean"
+          },
+          "isDefault": {
+            "description": "`true` when the user (or an admin) never set this topic, so the value reported is the platform default.",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "When the preference was last set. Absent when `isDefault` is `true`.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "topic",
+          "subscribed",
+          "isDefault"
+        ]
+      },
+      "DeleteMyPushSubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "description": "Stable identifier for the device/browser holding this push subscription.",
+            "type": "string",
+            "example": "FUMzPf00hz_kcj2R2Hlzq"
+          }
+        },
+        "required": [
+          "deviceId"
         ]
       },
       "GetActivityLogResponse": {
@@ -11354,6 +11812,9 @@
                     "learningGroupTitle": {
                       "type": "string"
                     },
+                    "learningGroupTitleLang": {
+                      "$ref": "#/components/schemas/Lang"
+                    },
                     "learningGroupImage": {
                       "type": "string"
                     },
@@ -13002,7 +13463,7 @@
             ]
           },
           "matchType": {
-            "description": "Determines how the mission's conditions are matched. When set to INSTANCE, a specific entity ID must be provided in matchEntityId. When set to ENTITY, all instances of the specified entity type are considered. When set to TAG, all entities associated with the specified tag ID are considered.",
+            "description": "Sets how broadly the mission counts events of the matchEntity kind.\n\n- INSTANCE: only events about the item whose ID is matchEntityId.\n- ENTITY: events about every item of the matchEntity kind.\n- TAG: events about every item of the matchEntity kind that carries the tag whose ID is matchEntityId.",
             "type": "string",
             "enum": [
               "INSTANCE",
@@ -13011,7 +13472,7 @@
             ]
           },
           "matchEntity": {
-            "description": "The entity type the mission's conditions apply to. When matchType is set to TAG, matchEntity must be set to Tag.",
+            "description": "The kind of item whose events count towards the mission, whatever the matchType: with TAG it is the kind of the tagged items.\n\n- Activity: an activity log is recorded for a user.\n- Quiz: a user's answer to a quiz is recorded.\n- LearningPath: a learning path log is recorded for a user.",
             "type": "string",
             "enum": [
               "Activity",
@@ -28205,6 +28666,9 @@
                 "learningGroupTitle": {
                   "type": "string"
                 },
+                "learningGroupTitleLang": {
+                  "$ref": "#/components/schemas/Lang"
+                },
                 "learningGroupImage": {
                   "type": "string"
                 },
@@ -29799,7 +30263,7 @@
                   ]
                 },
                 "matchType": {
-                  "description": "Determines how the mission's conditions are matched. When set to INSTANCE, a specific entity ID must be provided in matchEntityId. When set to ENTITY, all instances of the specified entity type are considered. When set to TAG, all entities associated with the specified tag ID are considered.",
+                  "description": "Sets how broadly the mission counts events of the matchEntity kind.\n\n- INSTANCE: only events about the item whose ID is matchEntityId.\n- ENTITY: events about every item of the matchEntity kind.\n- TAG: events about every item of the matchEntity kind that carries the tag whose ID is matchEntityId.",
                   "type": "string",
                   "enum": [
                     "INSTANCE",
@@ -29808,7 +30272,7 @@
                   ]
                 },
                 "matchEntity": {
-                  "description": "The entity type the mission's conditions apply to. When matchType is set to TAG, matchEntity must be set to Tag.",
+                  "description": "The kind of item whose events count towards the mission, whatever the matchType: with TAG it is the kind of the tagged items.\n\n- Activity: an activity log is recorded for a user.\n- Quiz: a user's answer to a quiz is recorded.\n- LearningPath: a learning path log is recorded for a user.",
                   "type": "string",
                   "enum": [
                     "Activity",
@@ -30100,6 +30564,34 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ResolvedNotificationPreference"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ListMyPushPreferencesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedPushPreference"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ListMyPushSubscriptionsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppPushSubscription"
             }
           }
         },
@@ -32319,6 +32811,25 @@
           "url"
         ]
       },
+      "PushSubscriptionKeys": {
+        "type": "object",
+        "properties": {
+          "p256dh": {
+            "description": "Client public key (P-256 ECDH) used to encrypt the push payload.",
+            "type": "string",
+            "minLength": 1
+          },
+          "auth": {
+            "description": "Client auth secret used in the push payload encryption.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ]
+      },
       "RedeemVirtualTransactionResponse": {
         "type": "object",
         "properties": {
@@ -32492,6 +33003,39 @@
           },
           "updatedAt": {
             "description": "When the explicit preference was last written. Absent when `isDefault` is `true`.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "topic",
+          "subscribed",
+          "isDefault"
+        ]
+      },
+      "ResolvedPushPreference": {
+        "description": "Per-topic view of a user's push notification preferences with platform defaults applied.",
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "LEARNING_UPDATES",
+              "LEARNING_DIGEST",
+              "WORKSPACE_ANNOUNCEMENTS",
+              "MARKETING_GENERAL"
+            ]
+          },
+          "subscribed": {
+            "description": "Effective push subscription state for this topic. `true` by default when the user has never opted out.",
+            "type": "boolean"
+          },
+          "isDefault": {
+            "description": "`true` when the user (or an admin) never set this topic, so the value reported is the platform default.",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "When the preference was last set. Absent when `isDefault` is `true`.",
             "type": "string",
             "format": "date-time"
           }
@@ -35744,6 +36288,116 @@
           "isDefault"
         ]
       },
+      "UpdateMyPushPreferenceResponse": {
+        "description": "Per-topic view of a user's push notification preferences with platform defaults applied.",
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "LEARNING_UPDATES",
+              "LEARNING_DIGEST",
+              "WORKSPACE_ANNOUNCEMENTS",
+              "MARKETING_GENERAL"
+            ]
+          },
+          "subscribed": {
+            "description": "Effective push subscription state for this topic. `true` by default when the user has never opted out.",
+            "type": "boolean"
+          },
+          "isDefault": {
+            "description": "`true` when the user (or an admin) never set this topic, so the value reported is the platform default.",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "When the preference was last set. Absent when `isDefault` is `true`.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "topic",
+          "subscribed",
+          "isDefault"
+        ]
+      },
+      "UpsertMyPushSubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "description": "Stable identifier for the device/browser holding this push subscription.",
+            "type": "string",
+            "example": "FUMzPf00hz_kcj2R2Hlzq"
+          },
+          "platform": {
+            "description": "Platform the subscription was created on. WEB = desktop/other browsers; IOS/ANDROID = installed PWA on the respective mobile OS.",
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID"
+            ]
+          },
+          "userAgent": {
+            "description": "Raw user-agent string, kept only to render a human label (e.g. \"Chrome on macOS\") in the device list.",
+            "type": "string",
+            "maxLength": 512
+          },
+          "createdAt": {
+            "description": "Creation date in ISO format (UTC Timezone)",
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "description": "Creation date in ISO format (UTC Timezone)",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "deviceId",
+          "platform",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpsertPushSubscriptionRequest": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "description": "Stable identifier for the device/browser holding this push subscription.",
+            "type": "string",
+            "example": "FUMzPf00hz_kcj2R2Hlzq"
+          },
+          "endpoint": {
+            "description": "Push service URL the browser returned, where notifications for this device are delivered. Only an https URL of a browser push service is accepted.",
+            "type": "string",
+            "format": "uri"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushSubscriptionKeys"
+          },
+          "platform": {
+            "description": "Platform the subscription was created on. WEB = desktop/other browsers; IOS/ANDROID = installed PWA on the respective mobile OS.",
+            "type": "string",
+            "enum": [
+              "WEB",
+              "IOS",
+              "ANDROID"
+            ]
+          },
+          "userAgent": {
+            "description": "Raw user-agent string, kept only to render a human label (e.g. \"Chrome on macOS\") in the device list.",
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys",
+          "platform"
+        ]
+      },
       "VirtualTransactionHistoryRewardRule": {
         "type": [
           "object",
@@ -35776,15 +36430,19 @@
         ]
       },
       "VirtualTransactionHistoryRuleTranslation": {
-        "description": "The rule name in the caller's language, resolved at the version pinned to the transaction. Absent when the rule has no translated name for that language.",
+        "description": "The rule name in the caller's language, with that language, resolved at the version pinned to the transaction. Absent when the rule has no translated name for that language.",
         "type": "object",
         "properties": {
           "name": {
             "type": "string"
+          },
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
           }
         },
         "required": [
-          "name"
+          "name",
+          "lang"
         ]
       },
       "VirtualTransactionHistorySourceEntity": {
@@ -35817,6 +36475,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "titleLang": {
+            "$ref": "#/components/schemas/Lang"
           },
           "defaultLang": {
             "$ref": "#/components/schemas/Lang"
