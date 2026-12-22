@@ -282079,6 +282079,11 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "openSessions": {
+                  "description": "Their sessions still being played or assessed. Their other sessions without an outcome ended unscored.",
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "outcomes": {
                   "description": "The outcomes of their attempts, oldest first.",
                   "type": "array",
@@ -282117,6 +282122,13 @@
                 },
                 "latestSessionId": {
                   "description": "Their latest session with an outcome.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastSessionId": {
+                  "description": "Their latest session, with an outcome or not. Null when they have none.",
                   "type": [
                     "string",
                     "null"
@@ -282166,11 +282178,13 @@
                 "assigned",
                 "sessions",
                 "attempts",
+                "openSessions",
                 "outcomes",
                 "latestResult",
                 "firstResult",
                 "bestResult",
                 "latestSessionId",
+                "lastSessionId",
                 "competencies",
                 "lastPlayedAt"
               ]
@@ -331012,6 +331026,11 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "openSessions": {
+                      "description": "Their sessions still being played or assessed. Their other sessions without an outcome ended unscored.",
+                      "type": "integer",
+                      "minimum": 0
+                    },
                     "results": {
                       "description": "The result of each of their attempts with an outcome, oldest first, as a share of the top result.",
                       "type": "array",
@@ -331056,6 +331075,13 @@
                         "null"
                       ]
                     },
+                    "lastSessionId": {
+                      "description": "Their latest session, with an outcome or not. Null when they have none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "lastPlayedAt": {
                       "type": [
                         "string",
@@ -331071,11 +331097,13 @@
                     "learningPathTitle",
                     "stage",
                     "sessions",
+                    "openSessions",
                     "results",
                     "latestOutcome",
                     "latestResult",
                     "bestResult",
                     "latestSessionId",
+                    "lastSessionId",
                     "lastPlayedAt"
                   ]
                 }
